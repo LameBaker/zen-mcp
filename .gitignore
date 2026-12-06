@@ -1,0 +1,7 @@
+node_modules/
+*.local
+dist/
+.claude/
+.codex/
+SPEC.md
+*.env

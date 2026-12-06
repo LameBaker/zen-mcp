@@ -1,0 +1,24 @@
+{
+	"name": "zen-mcp",
+	"version": "0.5.2",
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"type-check": "tsc --noEmit",
+		"test": "vitest run",
+		"build:node": "esbuild src/node.ts --bundle --platform=node --format=esm --target=node24 --alias:cloudflare:workers=./src/cloudflare-workers.stub.ts --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/node.mjs"
+	},
+	"dependencies": {
+		"@cloudflare/workers-oauth-provider": "^1.1.0",
+		"@modelcontextprotocol/server": "2.3.1",
+		"undici": "^7.30.5",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20260926.1",
+		"@types/node": "^24.19.0",
+		"esbuild": "^0.28.2",
+		"typescript": "^7.0.2",
+		"vitest": "^5.0.2"
+	}
+}

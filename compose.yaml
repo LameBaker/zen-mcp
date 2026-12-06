@@ -1,0 +1,34 @@
+# Секреты — в env-файле вне репозитория (права 600), образец имён — zen-mcp.env.example.
+# По умолчанию наружу контейнера опубликован только 8791 — для агента на этой же машине, без OAuth,
+# на петле хоста; в туннель или прокси его не добавлять: это открыло бы базу всему интернету.
+# 8790 (OAuth через GitHub — для удалённых клиентов вроде коннектора claude.ai) код слушает всегда;
+# нужен — раскомментировать строку в ports и отдать 8790 туннелю. PUBLIC_ORIGIN и секреты GitHub
+# код требует при старте (src/http.ts) и без 8790.
+services:
+  zen-mcp:
+    build: .
+    image: zen-mcp
+    restart: always
+    init: true
+    env_file: ${HOME}/.config/zen-mcp/zen-mcp.env
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8790}
+      # Внутри контейнера; снаружи порты видны только на 127.0.0.1 (см. ports).
+      BIND_HOST: 0.0.0.0
+      KV_PATH: /data/oauth.sqlite
+    ports:
+      - "127.0.0.1:8791:8791"
+      # - "127.0.0.1:8790:8790"
+    # Только OAuth-гранты (рамка 2).
+    volumes:
+      - oauth:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 1m, max-file: "3" }
+
+volumes:
+  oauth:
