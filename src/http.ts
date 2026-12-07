@@ -1,9 +1,11 @@
 // HTTP-сервер под Node. Два порта:
 // - публичный — для клиентов из интернета (через туннель или обратный прокси), /mcp только с OAuth;
-// - локальный — для агента на той же машине, без OAuth; наружу его не публиковать.
+// - локальный — для агента на той же машине, без OAuth; наружу его не публиковать. С LOCAL_MCP_KEY — только с
+//   заголовком `Authorization: Bearer <ключ>`: петлю хоста видит любой процесс машины, а не только агент.
 // Туннель (например, cloudflared) часто стоит на том же хосте, и его запросы тоже приходят с петли,
 // поэтому «свой» определяется портом, а не адресом источника.
 
+import { timingSafeEqual } from "node:crypto";
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -40,7 +42,14 @@ function context(): ExecutionContext {
 }
 
 // publicOrigin — адрес за туннелем: из него собираются resource и адреса OAuth, а не из Host запроса.
-export function createApp(env: Env, publicOrigin: string) {
+function bearerMatches(req: Request, key: string): boolean {
+	const got = Buffer.from(req.headers.get("authorization") ?? "");
+	const want = Buffer.from(`Bearer ${key}`);
+	return got.length === want.length && timingSafeEqual(got, want);
+}
+
+// localKey — ключ локального порта (LOCAL_MCP_KEY); пусто — порт без ключа, как раньше.
+export function createApp(env: Env, publicOrigin: string, localKey = "") {
 	const mcp = createMcpHandler(() =>
 		createServer({
 			loadDiff: () => fetchDiff(env.ZENMONEY_TOKEN),
@@ -58,6 +67,7 @@ export function createApp(env: Env, publicOrigin: string) {
 		const rejected = hostHeaderValidationResponse(req, localhostAllowedHostnames());
 		if (rejected) return rejected;
 		if (new URL(req.url).pathname !== "/mcp") return new Response("Not found", { status: 404 });
+		if (localKey && !bearerMatches(req, localKey)) return new Response("Unauthorized", { status: 401 });
 		return mcp.fetch(req);
 	};
 
@@ -144,8 +154,9 @@ export function start() {
 	const publicPort = Number(process.env.PUBLIC_PORT ?? 8790);
 	const localPort = Number(process.env.LOCAL_PORT ?? 8791);
 
-	const { publicHandler, localHandler } = createApp(env, publicOrigin);
+	const localKey = process.env.LOCAL_MCP_KEY?.trim() ?? "";
+	const { publicHandler, localHandler } = createApp(env, publicOrigin, localKey);
 	serve(publicHandler, () => publicOrigin).listen(publicPort, host);
 	serve(localHandler, (req) => `http://${req.headers.host ?? "127.0.0.1"}`).listen(localPort, host);
-	note(`${publicOrigin} на ${host}:${publicPort}, локальный /mcp на ${host}:${localPort}`);
+	note(`${publicOrigin} на ${host}:${publicPort}, локальный /mcp на ${host}:${localPort}${localKey ? " под ключом" : " без ключа"}`);
 }

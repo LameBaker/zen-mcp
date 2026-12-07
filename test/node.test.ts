@@ -122,6 +122,29 @@ describe("локальный порт", () => {
 	});
 });
 
+describe("локальный порт под ключом", () => {
+	const KEY = "synthetic-local-key";
+	const { localHandler } = createApp(makeEnv(), ORIGIN, KEY);
+	const withAuth = (auth?: string) =>
+		rpc("http://127.0.0.1:8791/mcp", "127.0.0.1:8791", auth === undefined ? {} : { Authorization: auth });
+
+	it("без ключа и с чужим — 401, Дзен не трогается", async () => {
+		const zen = vi.fn(async () => Response.json(fixture()));
+		vi.stubGlobal("fetch", zen);
+		for (const auth of [undefined, "Bearer wrong", `Bearer ${KEY}x`, KEY]) {
+			expect((await localHandler(withAuth(auth))).status).toBe(401);
+		}
+		expect(zen).not.toHaveBeenCalled();
+	});
+
+	it("с ключом — инструменты", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => Response.json(fixture())));
+		const res = await localHandler(withAuth(`Bearer ${KEY}`));
+		expect(res.status).toBe(200);
+		expect(await res.text()).toContain("Corner Shop");
+	});
+});
+
 describe("serve", () => {
 	function raw(port: number, path: string, headers: Record<string, string> = {}) {
 		return new Promise<{ status: number; body: string }>((resolve, reject) => {
