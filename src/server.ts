@@ -78,7 +78,7 @@ async function run(fn: () => Promise<unknown>) {
 
 // Каждый вызов читает `diff` заново: сервер ничего не кэширует.
 export function createServer({ loadDiff, pushDiff, suggest, previewKey, now = () => Math.floor(Date.now() / 1000) }: Deps) {
-	const server = new McpServer({ name: "zen-mcp", version: "0.5.2" }, { instructions: INSTRUCTIONS });
+	const server = new McpServer({ name: "zen-mcp", version: "0.5.3" }, { instructions: INSTRUCTIONS });
 
 	server.registerTool(
 		"zen_dictionaries",
